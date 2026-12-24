@@ -1,4 +1,4 @@
-# Spring Questions
+# Spring & Spring Boot Questions
 
 ---
 ## 1. Difference between Spring and Spring Boot?
