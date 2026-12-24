@@ -111,3 +111,29 @@ Just add one starter dependency:
 ```
 
 This starter brings in the commonly needed dependencies for building web applications.
+
+---
+
+## 2. How does Spring Boot start an application?
+
+You generally write this:
+
+```
+@SpringBootApplication
+public class MyApplication {
+
+    public static void main(String[] args) {
+
+        SpringApplication.run(
+            MyApplication.class, args
+        );
+    }
+}
+```
+
+The @SpringBootApplication annotation combines three annotations:
+1. @Configuration – marks the class as a configuration class.
+2. @EnableAutoConfiguration – enables Spring Boot's auto-configuration.
+3. @ComponentScan – scans for Spring components.
+
+## 3. What is IoC (Inversion of Control)?
