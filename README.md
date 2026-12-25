@@ -497,3 +497,277 @@ public class Student {
 Constructor injection is generally preferred because it makes required dependencies **explicit** and supports **immutability**.
 
 ---
+
+## 4. What is Spring Bean ?
+
+**A Spring Bean is an object that is instantiated, configured, and managed by the Spring IoC container. Spring manages its lifecycle and provides dependency injection to connect beans with each other.**
+
+A Spring Bean is simply an object that is created, managed, and maintained by the Spring IoC (Inversion of Control) container.
+
+### Difference between Java Object and Spring Bean
+
+|Java Object	       |                                         Spring Bean|
+|---|---|
+|Created using `new` or another mechanism	                    |Created and registered by Spring|
+|Lifecycle managed by your code or another framework        |	Lifecycle managed by Spring|
+
+**Important**: Every Spring Bean is a Java object, but every Java object is NOT a Spring Bean.
+
+- In Spring Framework, **@Component, @Service, @Repository**, and **@Controller** are all **Spring stereotype annotations**.
+
+All four annotations tell Spring that a class should be detected during component scanning and registered as a Spring Bean.
+
+The main difference is their purpose and responsibility in an application.
+
+|Annotation|	Purpose|	Layer|
+|---|---|---|
+|@Component|	General-purpose Spring Bean|	Any layer |
+|@Service |	Handles business logic	| Service layer |
+|@Repository|	Handles database operations	| DAO/Persistence layer |
+|@Controller|	Handles web requests and returns views|	Presentation layer|
+
+### Difference between @Component and @Bean
+
+**@Component is a class-level annotation used to make a class eligible for automatic Spring component scanning. Whereas @Bean is a method-level annotation used inside a configuration class to explicitly register the object returned by that method in the Spring IoC container. We generally use @Component for our own application classes and @Bean for third-party classes or when we need custom object creation logic.**
+  
+The main difference between @Component and @Bean is **where and how you tell Spring to create an object and manage it as a Spring Bean**.
+
+Both register objects in the Spring IoC container, but they work differently.
+
+**1. @Component**
+
+`@Component` is applied directly to a **Java class**.
+
+It tells Spring:
+
+"Detect this class during component scanning, create its object, and manage it as a Spring Bean."
+
+Example:
+```
+import org.springframework.stereotype.Component;
+
+@Component
+public class Student {
+
+    public void display() {
+        System.out.println("Hello Student");
+    }
+}
+```
+
+Here:
+- @Component is placed above the class.
+- Spring detects the class through component scanning.
+- Spring creates the Student object.
+- Spring manages its lifecycle.
+
+**2. @Bean**
+
+`@Bean` is applied to a method inside a **configuration class**.
+
+It tells Spring:
+
+"The object returned by this method should be registered as a Spring Bean."
+
+Example:
+```
+@Configuration
+public class AppConfig {
+
+    @Bean
+    public Student student() {
+        return new Student();
+    }
+}
+```
+
+Here:
+- @Configuration identifies the configuration class.
+- @Bean tells Spring to register the returned object.
+- student() creates and returns the Student object.
+- Spring manages the returned object.
+
+**Real-time example**
+
+Imagine you are developing a Spring Boot application and need to use a third-party library.
+
+Suppose the library provides this class:
+```
+public class PaymentClient {
+
+    public void makePayment() {
+        System.out.println("Payment successful");
+    }
+}
+```
+
+You cannot modify this class to add `@Component` because it belongs to a third-party library.
+
+What do you do?
+
+Use `@Bean`.
+
+```
+@Configuration
+public class PaymentConfig {
+
+    @Bean
+    public PaymentClient paymentClient() {
+        return new PaymentClient();
+    }
+}
+```
+
+Now Spring manages the PaymentClient object.
+
+You can inject it wherever needed:
+```
+@Service
+public class PaymentService {
+
+    private final PaymentClient paymentClient;
+
+    public PaymentService(PaymentClient paymentClient) {
+        this.paymentClient = paymentClient;
+    }
+}
+```
+
+### NoUniqueBeanDefinitionException
+
+Suppose you have an interface
+```
+public interface PaymentService {
+
+    void makePayment();
+}
+```
+
+Notice that we haven't added `@Component` here.
+
+Why? Because an interface cannot be instantiated directly. Spring needs a concrete implementation to create an object.
+
+Create two implementation classes
+Both classes implement the same interface.
+
+**Implementation 1:**
+```
+@Component
+public class GooglePayService implements PaymentService {
+
+    @Override
+    public void makePayment() {
+        System.out.println("Payment through Google Pay");
+    }
+}
+```
+**Implementation 2:**
+```
+@Component
+public class PhonePeService implements PaymentService {
+
+    @Override
+    public void makePayment() {
+        System.out.println("Payment through PhonePe");
+    }
+}
+```
+Here:
+- @Component tells Spring to register GooglePayService as a bean.
+- @Component tells Spring to register PhonePeService as a bean.
+- Both beans implement PaymentService.
+
+Now inject the interface into another class
+```
+@Service
+public class PaymentController {
+
+    private final PaymentService paymentService;
+
+    public PaymentController(PaymentService paymentService) {
+        this.paymentService = paymentService;
+    }
+}
+```
+Now comes the problem.
+
+Spring finds two beans:
+1. GooglePayService
+2. PhonePeService
+   
+Both implement `PaymentService`.
+
+**Which one should Spring inject?**
+
+Spring cannot automatically choose one. Without further configuration, it throws:
+
+`NoUniqueBeanDefinitionException`
+
+**How do we solve this?**
+
+There are two commonly used approaches.
+
+**Approach 1: @Primary**
+
+Use `@Primary` on the implementation you want Spring to prefer by default.
+```
+@Component
+@Primary
+public class GooglePayService implements PaymentService {
+
+    public void makePayment() {
+        System.out.println("Google Pay");
+    }
+}
+```
+
+```
+@Component
+public class PhonePeService implements PaymentService {
+
+    public void makePayment() {
+        System.out.println("PhonePe");
+    }
+}
+```
+Now:
+
+```
+@Service
+public class PaymentController {
+
+    private final PaymentService paymentService;
+
+    public PaymentController(PaymentService paymentService) {
+        this.paymentService = paymentService;
+    }
+}
+```
+
+Spring injects `GooglePayService` because it has `@Primary`.
+
+**Approach 2: @Qualifier**
+
+Use `@Qualifier` when you explicitly want a particular implementation.
+```
+@Service
+public class PaymentController {
+
+    private final PaymentService paymentService;
+
+    public PaymentController(
+        @Qualifier("phonePeService") PaymentService paymentService) {
+
+        this.paymentService = paymentService;
+    }
+}
+```
+
+Spring injects `PhonePeService`.
+
+Why `phonePeService`?
+
+By default, Spring uses the class name with its first letter converted to lowercase as the bean name.
+- `GooglePayService` → `googlePayService`
+- `PhonePeService` → `phonePeService`
+
