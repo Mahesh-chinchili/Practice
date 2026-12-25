@@ -771,3 +771,196 @@ By default, Spring uses the class name with its first letter converted to lowerc
 - `GooglePayService` → `googlePayService`
 - `PhonePeService` → `phonePeService`
 
+---
+
+## 5. Bean scopes in Spring
+
+In Spring Framework, **Bean Scope defines how many instances of a Spring Bean are created and how long those instances are available within the container or application context**.
+
+In simple words:
+
+Bean scope answers two questions:
+1. How many objects of a bean should Spring create?
+2. When should those objects be reused or created again?
+
+Spring supports **6 bean scopes**.
+
+**Types of Bean Scopes**
+
+|Scope|	Meaning|
+|---|---|
+|Singleton|	Only one bean instance per Spring IoC container|
+|Prototype|	A new bean instance every time it is requested from the container|
+|Request|	One bean instance per HTTP request|
+|Session|	One bean instance per HTTP session|
+|Application|	One bean instance per ServletContext|
+|WebSocket|	One bean instance per WebSocket session|
+
+Let's understand each with examples.
+
+**1. Singleton Scope**
+
+**Default Bean scope** in Spring is **Singleton**.
+
+Singleton means Spring creates only **one instance of a bean per Spring IoC container** and reuses that instance whenever the bean is requested.
+
+Example:
+```
+@Component
+@Scope("singleton")
+public class StudentService {
+
+}
+```
+
+Now suppose:
+```
+StudentService s1 = context.getBean(StudentService.class);
+StudentService s2 = context.getBean(StudentService.class);
+
+System.out.println(s1 == s2);
+```
+
+Output:
+```
+true
+```
+
+Why?
+
+Because both variables refer to the same bean instance.
+
+**Real-world example:**
+- A shared configuration service.
+- A stateless business service.
+
+**2. Prototype Scope**
+
+Prototype means Spring creates a **new bean instance every time the bean is requested from the container**.
+
+Example:
+```
+@Component
+@Scope("prototype")
+public class StudentService {
+
+}
+```
+
+Now:
+```
+StudentService s1 = context.getBean(StudentService.class);
+StudentService s2 = context.getBean(StudentService.class);
+
+System.out.println(s1 == s2);
+```
+
+Output:
+```
+false
+```
+
+Why?
+
+Because Spring creates two different objects.
+
+**Real-world example:**
+- A separate report-generation object for each operation.
+- A temporary processing object that maintains its own state.
+
+**Important**: Spring creates prototype beans but does not manage their complete destruction lifecycle. The client is responsible for cleanup of resources after receiving them.
+
+**3. Request Scope**
+
+Request scope means Spring creates **one bean instance for each HTTP request**.
+
+Example:
+```
+@Component
+@RequestScope
+public class RequestData {
+
+}
+```
+
+Suppose two users send HTTP requests:
+- User A sends request 1 → Object A created.
+- User B sends request 2 → Object B created.
+- 
+Each HTTP request gets its own object.
+
+**Real-world example:**
+- Storing request-specific user information.
+- Storing request tracking or correlation IDs.
+
+**4. Session Scope**
+
+Session scope means Spring creates **one bean instance for each HTTP session**.
+
+Example:
+```
+@Component
+@SessionScope
+public class UserSession {
+
+}
+```
+
+Suppose:
+- User A logs in → Session A gets an object.
+- User A sends another request in the same session → Same object is reused.
+- User B logs in → Session B gets a different object.
+  
+**Real-world example:**
+- Shopping cart information.
+- User-specific session preferences.
+
+### Important interview questions
+
+**Q1. What is the difference between Singleton and Prototype?**
+
+|Singleton|	Prototype|
+|---|---|
+|One instance per container|	New instance for each container lookup|
+|Same object is reused|	Different objects are created|
+|Default scope|	Must be explicitly configured|
+
+**Q2. Does Singleton mean only one object in the entire JVM?**
+
+No. It means one instance per Spring IoC container, not one instance across the entire JVM.
+
+**Q3. Does Spring destroy Prototype beans automatically?**
+
+Spring does not manage their complete destruction lifecycle. Cleanup is the client's responsibility.
+
+**Q4. What happens if a Singleton bean injects a Prototype bean?**
+
+This is a particularly important interview question.
+
+Suppose:
+```
+@Component
+@Scope("prototype")
+public class Student {
+}
+```
+
+And:
+
+```
+@Component
+public class College {
+
+    @Autowired
+    private Student student;
+
+}
+```
+
+Many beginners assume that every time they access `College`, Spring will create a new `Student`.
+
+That is incorrect.
+
+Because College is Singleton by default, Spring creates it once and injects a Prototype Student during its creation. That same Student instance remains inside College.
+
+If you need a fresh Prototype instance each time, you need an approach such as `ObjectProvider<Student>`.
